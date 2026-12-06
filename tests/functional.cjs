@@ -1,0 +1,15 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('index.html','utf8');
+const src=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]).join('\n');
+const ctx=vm.createContext({console,URLSearchParams,crypto:require('node:crypto').webcrypto,TextEncoder,TextDecoder,btoa,atob,localStorage:{getItem:()=>null,setItem:()=>{}},document:{getElementById:()=>null},navigator:{},location:{protocol:'http:'},alert:()=>{},clearInterval:()=>{}});
+vm.runInContext(src.replace(/render\(\);if\('serviceWorker'[\s\S]*$/,''),ctx);
+const run=x=>vm.runInContext(x,ctx);
+assert.equal(run("validateFamily({active:'owner',profiles:{owner:fresh()}}).active"),'owner');
+assert.throws(()=>run("validateFamily({active:'child1',profiles:{owner:fresh()}})"));
+assert.throws(()=>run("validated({...fresh(),logs:{'1-0':{minutes:-1}}})"));
+assert.equal(run("s=fresh();s.logs={'1-0':{minutes:20,weight:90},'1-6':{minutes:10}};analytics().includes('Всего минут: 30')"),true);
+assert.equal(run("analytics().includes('2% по дням')"),true);
+assert.equal(run("active='child1';!analytics().includes('Вес')"),true);
+assert.equal(run("s=fresh();log('weight','90');!('weight' in (s.logs[key()]||{}))"),true);
+assert.equal(run("active='owner';log('minutes','15');log('minutes','');!('minutes' in s.logs[key()])"),true);
+(async()=>{const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));ctx.salt=salt;const key=await run("backupKey('test-password-123',salt)");const wrong=await run("backupKey('wrong-password-123',salt)");const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode('test'));assert.equal(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},key,data)),'test');await assert.rejects(crypto.subtle.decrypt({name:'AES-GCM',iv},wrong,data));console.log('Functional checks passed');})().catch(e=>{console.error(e);process.exitCode=1});
