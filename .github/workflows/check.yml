@@ -19,3 +19,6 @@ jobs:
           test -s /tmp/fitness.js
           node --check /tmp/fitness.js
           test -s icon.png
+
+      - name: Functional regression tests
+        run: node tests/functional.cjs
