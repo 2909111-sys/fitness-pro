@@ -1,0 +1,21 @@
+name: Fitness PRO checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate application files
+        run: |
+          node --check sw.js
+          node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+          python3 -c "import re,pathlib; s=pathlib.Path('index.html').read_text(); pathlib.Path('/tmp/fitness.js').write_text('\n'.join(re.findall(r'<script>(.*?)</script>',s,re.S)))"
+          test -s /tmp/fitness.js
+          node --check /tmp/fitness.js
+          test -s icon.png
